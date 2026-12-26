@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('Open', 'Start', 'Status', 'Stop', 'Watch', 'Refresh')]
+    [ValidateSet('Open', 'Start', 'Launch', 'Status', 'Stop', 'Watch', 'Refresh')]
     [string]$Action = 'Open',
     [switch]$PanelOnly,
     [switch]$ForRestart,
@@ -37,24 +37,12 @@ if ($Action -eq 'Refresh') {
     return
 }
 
-function Find-DreamSkinNode {
-    $runtimeFolder = Join-Path $env:LOCALAPPDATA 'CodexDreamSkin\engine\runtime'
-    Get-ChildItem -LiteralPath $runtimeFolder -Filter node.exe -File -Recurse -ErrorAction SilentlyContinue |
-        Select-Object -First 1 -ExpandProperty FullName
-}
-
 function Find-DashboardNode {
-    if ($Action -eq 'Watch') {
-        $dreamSkinNode = Find-DreamSkinNode
-        if ($dreamSkinNode) { return $dreamSkinNode }
-    }
     $availableNode = (Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue |
         Select-Object -First 1).Source
     if ($availableNode -and ([version](& $availableNode -p 'process.versions.node')).Major -ge 22) {
         return $availableNode
     }
-    $dreamSkinNode = Find-DreamSkinNode
-    if ($dreamSkinNode) { return $dreamSkinNode }
     throw 'Codex Dashboard requires Node.js 22 or newer.'
 }
 
@@ -127,5 +115,9 @@ if (-not $url) {
     }
 }
 if (-not $url) { throw 'Codex Dashboard could not start. Check that local port 46128 is free.' }
+if ($Action -in @('Start', 'Launch')) {
+    $launchResult = & $node $scriptPath launch
+    if ($LASTEXITCODE -ne 0) { throw 'Codex Dashboard could not launch Codex.' }
+}
 if ($Action -eq 'Open') { Start-Process $url }
 'Codex Dashboard is running.'

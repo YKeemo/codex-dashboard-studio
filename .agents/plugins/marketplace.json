@@ -1,7 +1,7 @@
 {
   "name": "local-codex-dashboard",
   "interface": {
-    "displayName": "Codex Dashboard · Local"
+    "displayName": "Codex Dashboard Studio · Local"
   },
   "plugins": [
     {

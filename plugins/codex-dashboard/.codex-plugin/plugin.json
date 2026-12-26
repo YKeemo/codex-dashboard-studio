@@ -1,12 +1,12 @@
 {
   "name": "codex-dashboard",
-  "version": "0.1.7",
-  "description": "Local usage dashboard with Windows Codex Dream Skin integration.",
+  "version": "1.0.0",
+  "description": "Codex Dashboard Studio: standalone local usage reports, charts, sidebar navigation and composer metrics.",
   "skills": "./skills/",
   "interface": {
-    "displayName": "Codex Dashboard",
-    "shortDescription": "Watch Codex token usage, context and quota.",
-    "longDescription": "Launch a local usage dashboard and attach compact metrics to Codex Desktop when Dream Skin is running.",
+    "displayName": "Codex Dashboard Studio",
+    "shortDescription": "Open full token usage reports and charts from the Codex sidebar.",
+    "longDescription": "Launch Codex with its own loopback debugging profile, open the complete usage report with charts in the main Codex area from the left navigation, and keep compact metrics above the composer.",
     "developerName": "Local",
     "category": "Productivity",
     "capabilities": [

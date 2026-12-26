@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
+import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -9,8 +10,17 @@ import { fileURLToPath } from 'node:url'
 
 test('automatic service waits for a Codex window and still serves the browser panel', { timeout: 10_000 }, async () => {
   const folder = mkdtempSync(join(tmpdir(), 'codex-dashboard-startup-'))
+  const cdpPort = await new Promise(resolve => {
+    const server = createServer()
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address()
+      server.close(() => resolve(port))
+    })
+  })
   const entry = fileURLToPath(new URL('../runtime/server.mjs', import.meta.url))
-  const child = spawn(process.execPath, [entry, 'serve', '--wait-for-codex', '--port', '0'], {
+  const child = spawn(process.execPath, [
+    entry, 'serve', '--wait-for-codex', '--port', '0', '--cdp-port', String(cdpPort),
+  ], {
     env: { ...process.env, LOCALAPPDATA: folder, CODEX_DASHBOARD_DATA: folder },
     stdio: ['ignore', 'pipe', 'pipe'],
   })

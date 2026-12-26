@@ -1,87 +1,154 @@
-# Codex Dashboard
+# Codex Dashboard Studio
 
-[简体中文](README.md) | [English](README.en.md)
+面向 Windows Codex Desktop 的本地用量仪表盘与独立启动器。它从 Codex 左侧导航栏打开主内容区完整报告，在输入框上方保留快捷指标，并可直接启动和重新唤起带 Dashboard 的独立 Codex，无需依赖 Dream Skin。
 
-这是一个适配 Windows Codex 桌面版和 Codex Dream Skin 的本地用量插件。它把速度、缓存、上下文和 Token 用量放在输入框操作栏，支持悬停、点击固定以及 Esc 关闭详情。完整面板可查看配额、日周月统计、模型用量和近期本地会话。界面支持简体中文、繁體中文与 English。
+## 功能
 
-## 简易安装
+- **左侧导航入口**：在 Codex 侧栏显示“Codex 用量仪表盘”。
+- **主内容区完整报告**：点击入口后在右侧主内容区打开宽幅数据页，可通过“返回会话”、Esc 或再次点击入口退出。
+- **可视化概览**：
+  - 顶部五个汇总指标：速度、缓存、上下文、用量、配额。
+  - 今天 / 本周 / 本月用量柱形图。
+  - 按模型统计用量柱形图。
+  - 缓存、上下文和配额的进度图。
+- **完整详细数据**：
+  - 速度：会话加权速度、最近响应、模型耗时、最近一轮工具耗时、首 Token 延迟。
+  - 缓存：缓存比例、缓存输入、总输入、子代理缓存。
+  - 上下文：占用比例、已用 / 上限、采样时间。
+  - 用量：总计、输入、输出、当前会话、子代理、账户历史、模型明细。
+  - 配额：5 小时 / 7 天窗口的剩余比例、重置时间与采样状态。
+  - 近期本地会话列表：可点击切换并查看对应线程数据。
+- **输入框快捷指标**：输入框上方保留速度、缓存、上下文、用量四个指标；悬停查看、点击固定、Esc 关闭。
+- **浏览器完整报告**：点击完整面板右上角“打开完整面板”可在浏览器中查看同一套完整报告。
+- **独立启动**：使用插件自己的 profile 和 loopback CDP 端口启动官方 Codex；可恢复后台驻留实例并切到前台。
+- **多语言**：English、简体中文、繁體中文。
+- **本地隐私**：只读取本机 Codex 会话日志；服务只监听 `127.0.0.1`，不修改 API Key、Base URL、模型供应商或官方 Codex 安装文件。
 
-适用于 Windows 10/11。先安装并打开一次 Codex 桌面版，再准备 Node.js 22 或更新版本，已有 Codex Dream Skin 时可使用其自带的 Node.js。
+## 系统要求
 
-1. [下载 Codex Dashboard 0.1.7 安装包](https://github.com/Nobody0803102/codex-dashboard/raw/refs/heads/main/Codex-Dashboard-0.1.7.zip)，右键选择“全部解压缩”。也可以在仓库页面选择 **Code → Download ZIP**。
-2. 把解压后的完整目录放到长期保留的位置，例如 `D:\Apps\CodexDashboard`。打开包含 `install.cmd`、`install.ps1` 和 `manage.ps1` 的目录。
-3. 双击 **install.cmd**。安装器会检查运行环境并注册 Codex 插件。
-4. 出现自动启动询问时，输入 **Y** 开启随 Windows 登录启动，输入 **N** 或直接回车则手动启动。
-5. 安装完成后，浏览器会打开完整仪表盘。通过 **Codex Dream Skin** 打开 Codex 后，输入框旁会显示指标条。
+| 项目 | 要求 |
+| --- | --- |
+| 系统 | Windows 10 或 Windows 11，x64 |
+| Codex | 从 Microsoft Store 安装官方 `OpenAI.Codex`，并至少成功打开一次 |
+| Node.js | Node.js 22 或更高版本，需在 `PATH` 中 |
+| PowerShell | Windows PowerShell 5.1 |
+| 重新编译启动器（可选） | .NET Framework 4 自带的 `csc.exe`；仓库同时附带预编译的 `CodexDashboardLauncher.exe` |
 
-后续会从该目录读取启动文件及本地更新，请保留完整目录。安装窗口会显示错误信息，遇到问题可以先按文末说明检查。
+不需要安装 Codex Dream Skin。
 
-如果未安装 Node.js，可从 [Node.js 官网](https://nodejs.org/)下载安装 22 或更新版本，安装后重新运行 `install.cmd`。
+## 快速安装
+
+1. 从 https://github.com/YKeemo/codex-dashboard-studio 点击 **Code → Download ZIP**，或克隆仓库：
+
+   ```powershell
+   git clone https://github.com/YKeemo/codex-dashboard-studio.git
+   ```
+2. 完整解压到长期保留的位置，例如 `D:\Apps\codex-dashboard-studio`。
+3. 双击根目录中的 **`install.cmd`**。
+4. 安装器会检查官方 Codex 与 Node.js，注册插件，准备原生启动器，并创建桌面和开始菜单的 **Codex** 快捷方式。
+5. 询问是否随 Windows 登录启动时，输入 `Y` 开启或输入 `N` 跳过。
+6. 安装完成后服务、独立 Codex 和浏览器完整报告会启动。之后直接点击桌面或开始菜单的 **Codex** 即可。
+
+查看状态：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\manage.ps1 Status
+```
+
+建议看到：
+
+```text
+running: true
+mounted: true
+sidebarMounted: true
+compatibility.state: verified
+```
 
 ## 日常使用
 
-在上述目录的空白处右键打开终端，运行下列命令可手动打开面板：
+### 在 Codex 中打开完整报告
+
+1. 点击桌面或开始菜单中的 **Codex**。
+2. 在 Codex 左侧栏点击 **Codex 用量仪表盘**。
+3. 主内容区会打开完整宽幅报告，首屏显示五个汇总指标、今天 / 本周 / 本月柱形图和按模型统计柱形图。
+4. 点击顶部指标卡可滚动到对应详细区块。
+5. 使用“当前或最近会话”下拉框或“本地会话”列表切换统计数据。
+6. 点击 **返回会话**、按 `Esc`，或再次点击侧栏入口即可返回。
+
+### 输入框上方快捷指标
+
+- 悬停任一指标可快速查看对应详情。
+- 点击可固定详情面板。
+- 按 `Esc` 或点击面板外部关闭。
+- 输入框上方的四个指标在返回会话后继续显示。
+
+### 在浏览器查看完整报告
+
+点击完整报告右上角的 **打开完整面板**。浏览器会打开本次服务生成的私有随机地址。服务重启后随机地址会变化，旧标签页会失效；重新点击该链接即可打开当前有效地址。
+
+## 命令
+
+在项目根目录执行：
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\manage.ps1 Open
+powershell -NoProfile -ExecutionPolicy Bypass -File .\manage.ps1 <Action>
 ```
 
-如果 Codex 已通过 Dream Skin 启动，输入框会出现指标条。也可以先启动本插件，之后再打开 Dream Skin 版 Codex。未连接 Dream Skin 时，完整面板仍可在浏览器中使用。
-
-Codex 写入新的本地用量事件后，指标条和完整面板会自动刷新。Token 数、速度和配额按 Codex 实际写入的样本更新。
-
-| 参数 | 操作 |
+| Action | 作用 |
 | --- | --- |
-| `Open` | 启动服务并打开完整面板 |
-| `Start` | 启动服务和指标条 |
-| `Open -PanelOnly` | 服务停止时，仅启动完整面板 |
-| `Status` | 查看运行状态、Dream Skin 识别情况和指标条挂载情况 |
-| `Stop` | 停止服务并移除指标条 |
-| `EnableAutoStart` | 为当前 Windows 用户开启自动启动 |
-| `DisableAutoStart` | 取消自动启动 |
-| `Install` | 注册本地插件目录并安装聊天入口 |
-| `Uninstall` | 停止服务，移除聊天入口及本地插件目录登记 |
-
-例如运行 `powershell -NoProfile -ExecutionPolicy Bypass -File .\manage.ps1 Install` 后，可在新聊天中调用 `$codex-usage-dashboard`，例如说“打开 Codex 用量仪表盘”。脚本也可直接使用。
-
-启用自动启动后，Windows 登录时无窗口运行后台服务。服务等到 Dream Skin 版 Codex 打开再挂载指标条，同一次登录中重启 Codex 后会自动重新挂载。服务异常退出后，Windows 任务会每分钟检查并恢复。手动 `Stop` 会暂停自动运行，直到下次 Windows 登录或再次运行 `EnableAutoStart`。
-
-后台服务检测到 Codex 版本变化时，会从当前工作区的插件目录刷新已启用的 Dashboard。该目录出现新版 Dashboard 时，服务会安装新版并重新加载。
-
-Dashboard 会识别 Codex 的输入区，依次尝试原有位置、可识别的工具栏和输入框旁的独立一行。四个指标按钮通过可见性和点击位置检查后，适配结果会随 Codex 和 Dashboard 版本记入本地更新记录。运行 `Status` 可查看当前挂载状态和最近一次更新记录。如果新版布局无法可靠识别，仍可使用浏览器面板。
+| `Open` | 启动服务并打开浏览器完整报告 |
+| `Start` | 启动服务，确保独立 Codex 运行并挂载侧栏与输入区 |
+| `Launch` | 启动独立 Codex；若已运行则恢复窗口并切到前台 |
+| `Open -PanelOnly` | 只启动浏览器报告，不启动 Codex |
+| `Status` | 查看服务、独立启动器、CDP、侧栏与输入区挂载状态 |
+| `Stop` | 停止 Dashboard 服务并移除注入界面 |
+| `EnableAutoStart` | 为当前 Windows 用户启用登录自启动 |
+| `DisableAutoStart` | 取消登录自启动 |
+| `Install` | 注册本地插件市场并安装插件，同时准备启动器和快捷方式 |
+| `Uninstall` | 停止服务，移除插件、市场登记和由本安装器创建的 Codex 快捷方式 |
 
 ## 更新与卸载
 
-更新项目时，先运行 `powershell -NoProfile -ExecutionPolicy Bypass -File .\manage.ps1 DisableAutoStart`，再运行 `powershell -NoProfile -ExecutionPolicy Bypass -File .\manage.ps1 Stop`。将新版文件解压到原目录后，重新双击 `install.cmd`。
+更新前先停止服务和自启动：
 
-卸载时，在安装目录运行：
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\manage.ps1 DisableAutoStart
+powershell -NoProfile -ExecutionPolicy Bypass -File .\manage.ps1 Stop
+```
+
+将新版本解压覆盖到原目录后重新运行 `install.cmd`。用户数据、主题设置、独立 Codex profile 和历史统计会保留。
+
+卸载：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\manage.ps1 Uninstall
 ```
 
-卸载完成后即可删除解压目录。服务数据保存在 `%LOCALAPPDATA%\CodexUsageDashboard`。
+服务数据位于 `%LOCALAPPDATA%\CodexUsageDashboard`。如不再需要，可在卸载后手动删除该目录。
 
-## 常见问题
+## 文档
 
-- **提示找不到 Codex**。先安装并打开 Codex 桌面版，再重新运行安装器。
-- **提示需要 Node.js**。安装 Node.js 22 或更新版本，或完成 Codex Dream Skin 安装，然后重试。
-- **Codex 里没有指标条**。确认通过 Dream Skin 启动 Codex，再运行 `powershell -NoProfile -ExecutionPolicy Bypass -File .\manage.ps1 Status`。其中 `mounted: true` 表示指标条已挂载。
-- **自动启动失败**。安装器会继续打开面板。可使用 `Open` 手动启动，之后按安装窗口给出的命令重试自动启动。
-- **下载后双击没有运行**。先完整解压 ZIP，再运行 `install.cmd`。如果 Windows 显示下载文件提示，请先核对文件来自本仓库。
+- [完整安装与部署指南](docs/INSTALL.md)
+- [详细使用方法](docs/USAGE.md)
+- [开发、测试与打包](docs/DEVELOPMENT.md)
+- [English overview](README.en.md)
 
-## 数据口径
+## 项目结构
 
-- **速度**按输出 Token 数和本地日志时间估算。面板显示会话加权速度、最近一次响应、模型区间耗时、最近一轮工具耗时和首 Token 延迟。模型区间包含请求延迟，部分旧日志缺少计时。
-- **缓存**取缓存输入占总输入的比例。**上下文**使用当前会话的最近一次有效日志。**用量**显示输入、输出、主会话、日志中可关联的子代理，以及按模型统计的结果。
-- **配额**使用 Codex 最近记录的账户样本，通常包含 5 小时和 7 天窗口。样本过期后显示“等待新采样”。API Key、部分中转或尚未产生配额事件的账户可能没有样本。
-- **历史**按 UTC+8 统计日、周、月，以周一为每周起点，并对重复日志和响应去重。重启时从仍可读取的会话和归档重算，其他设备和已经删除的历史可能缺失。
-- **Dream Skin**适配复用 Windows 版 Dream Skin 已开启的本地界面连接，沿用 Codex 颜色变量和可用的主题背景变量。Codex 更新输入框布局后，适配器可能需要更新。面板和指标条分别记忆语言。
-- **本地数据**仅用于生成指标。服务只监听本机，浏览器面板使用每次运行生成的随机地址。面板只接收指标、时间和会话标识。
+```text
+codex-dashboard-studio/
+├─ install.cmd                 双击安装入口
+├─ install.ps1                 安装流程
+├─ manage.ps1                  服务与插件管理
+├─ CodexDashboardLauncher.exe  原生 Windows 启动器
+├─ launcher/                   启动器 C# 源码与构建脚本
+├─ plugins/codex-dashboard/    Codex 插件、运行时、测试与内置技能
+├─ docs/                       安装、使用、开发文档
+└─ .agents/                    本地插件市场登记
+```
 
-功能参考 [Antigrative Dashboard](https://github.com/YOU-SHOULD-KNOW-ME/antigrative-dashboard)，主题兼容参考 [Codex Dream Skin](https://github.com/Fei-Away/Codex-Dream-Skin)。安装格式参考 [OpenAI 本地插件文档](https://developers.openai.com/plugins/build/plugins)。
+## 致谢
 
-## 贡献者
-
-- [Nobody0803102](https://github.com/Nobody0803102) — 项目发起、需求定义与功能验证。
-- [Codex](https://github.com/codex) — AI 编程助手，参与功能实现、问题修复、测试与打包。
+- 原项目：[Nobody0803102/codex-dashboard](https://github.com/Nobody0803102/codex-dashboard)
+- 界面和数据口径参考：[Antigrative Dashboard](https://github.com/YOU-SHOULD-KNOW-ME/antigrative-dashboard)
+- 可选主题兼容：[Codex Dream Skin](https://github.com/Fei-Away/Codex-Dream-Skin)

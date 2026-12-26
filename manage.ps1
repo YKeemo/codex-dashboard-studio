@@ -1,24 +1,104 @@
 param(
-    [ValidateSet('Open', 'Start', 'Status', 'Stop', 'Install', 'Uninstall', 'EnableAutoStart', 'DisableAutoStart')]
+    [ValidateSet('Open', 'Start', 'Launch', 'Status', 'Stop', 'Install', 'Uninstall', 'EnableAutoStart', 'DisableAutoStart')]
     [string]$Action = 'Open',
     [switch]$PanelOnly
 )
+
 $ErrorActionPreference = 'Stop'
 $runtime = Join-Path $PSScriptRoot 'plugins\codex-dashboard\manage.ps1'
+$launcherExe = Join-Path $PSScriptRoot 'CodexDashboardLauncher.exe'
+$launcherSource = Join-Path $PSScriptRoot 'launcher\CodexDashboardLauncher.cs'
+$launcherBuilder = Join-Path $PSScriptRoot 'launcher\build-launcher.ps1'
 $taskName = 'Codex Dashboard - ' + [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-if ($Action -in @('Install', 'Uninstall')) {
-    $codexCommand = Get-Command codex.exe -CommandType Application -ErrorAction SilentlyContinue |
+
+function Resolve-CodexCli {
+    $command = Get-Command codex.exe -CommandType Application -ErrorAction SilentlyContinue |
+        Select-Object -First 1 -ExpandProperty Source
+    if ($command) { return $command }
+    $package = Get-AppxPackage -Name OpenAI.Codex -ErrorAction SilentlyContinue |
+        Sort-Object { [version]$_.Version } -Descending |
         Select-Object -First 1
-    $codexCli = $codexCommand.Source
-    if (-not $codexCli) {
-        $package = Get-AppxPackage -Name OpenAI.Codex -ErrorAction SilentlyContinue |
-            Sort-Object { [version]$_.Version } -Descending | Select-Object -First 1
-        if ($package.InstallLocation) {
-            $candidate = Join-Path $package.InstallLocation 'app\resources\codex.exe'
-            if (Test-Path -LiteralPath $candidate -PathType Leaf) { $codexCli = $candidate }
+    if ($package.InstallLocation) {
+        $candidate = Join-Path $package.InstallLocation 'app\resources\codex.exe'
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
+    }
+    throw 'Install and open Codex Desktop before managing Codex Dashboard Studio.'
+}
+
+function Install-StudioLauncher {
+    $rebuild = -not (Test-Path -LiteralPath $launcherExe -PathType Leaf)
+    if (-not $rebuild -and (Test-Path -LiteralPath $launcherSource -PathType Leaf)) {
+        $rebuild = (Get-Item -LiteralPath $launcherSource).LastWriteTimeUtc -gt
+            (Get-Item -LiteralPath $launcherExe).LastWriteTimeUtc
+    }
+    if ($rebuild) {
+        if (-not (Test-Path -LiteralPath $launcherBuilder -PathType Leaf)) {
+            throw 'CodexDashboardLauncher.exe is missing and launcher\build-launcher.ps1 was not found.'
+        }
+        & $launcherBuilder | Out-Null
+    }
+    if (-not (Test-Path -LiteralPath $launcherExe -PathType Leaf)) {
+        throw 'Codex Dashboard Studio launcher could not be prepared.'
+    }
+}
+
+function Get-StudioShortcutIcon {
+    $package = Get-AppxPackage -Name OpenAI.Codex -ErrorAction SilentlyContinue |
+        Sort-Object { [version]$_.Version } -Descending |
+        Select-Object -First 1
+    if ($package.InstallLocation) {
+        $codexExe = Join-Path $package.InstallLocation 'app\ChatGPT.exe'
+        if (Test-Path -LiteralPath $codexExe -PathType Leaf) {
+            try {
+                $dataDir = Join-Path $env:LOCALAPPDATA 'CodexUsageDashboard'
+                [void][IO.Directory]::CreateDirectory($dataDir)
+                $iconPath = Join-Path $dataDir 'codex-shortcut.ico'
+                Add-Type -AssemblyName System.Drawing
+                $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($codexExe)
+                if ($icon) {
+                    $stream = [IO.File]::Create($iconPath)
+                    try { $icon.Save($stream) } finally { $stream.Dispose(); $icon.Dispose() }
+                    return "$iconPath,0"
+                }
+            } catch {}
         }
     }
-    if (-not $codexCli) { throw 'Install and open Codex Desktop before managing the plugin.' }
+    return "$launcherExe,0"
+}
+
+function Install-StudioShortcuts {
+    Install-StudioLauncher
+    $shell = New-Object -ComObject WScript.Shell
+    $desktop = [Environment]::GetFolderPath('Desktop')
+    $programs = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
+    $iconLocation = Get-StudioShortcutIcon
+    foreach ($folder in @($desktop, $programs)) {
+        if (-not (Test-Path -LiteralPath $folder -PathType Container)) { continue }
+        $shortcut = $shell.CreateShortcut((Join-Path $folder 'Codex.lnk'))
+        $shortcut.TargetPath = $launcherExe
+        $shortcut.Arguments = ''
+        $shortcut.WorkingDirectory = $PSScriptRoot
+        $shortcut.Description = 'Start Codex with Codex Dashboard Studio'
+        $shortcut.IconLocation = $iconLocation
+        $shortcut.WindowStyle = 1
+        $shortcut.Save()
+    }
+}
+
+function Remove-StudioShortcuts {
+    $shell = New-Object -ComObject WScript.Shell
+    $desktop = [Environment]::GetFolderPath('Desktop')
+    $programs = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
+    foreach ($folder in @($desktop, $programs)) {
+        $path = Join-Path $folder 'Codex.lnk'
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
+        try {
+            $shortcut = $shell.CreateShortcut($path)
+            if ([IO.Path]::GetFullPath($shortcut.TargetPath) -ieq [IO.Path]::GetFullPath($launcherExe)) {
+                Remove-Item -LiteralPath $path -Force
+            }
+        } catch {}
+    }
 }
 
 function Remove-DashboardStartupTask {
@@ -29,11 +109,18 @@ function Remove-DashboardStartupTask {
     Unregister-ScheduledTask -TaskName $taskName -TaskPath '\' -Confirm:$false
 }
 
+$codexCli = $null
+if ($Action -in @('Install', 'Uninstall')) {
+    $codexCli = Resolve-CodexCli
+}
+
 if ($Action -eq 'Install') {
+    Install-StudioLauncher
     & $codexCli plugin marketplace add $PSScriptRoot
     if ($LASTEXITCODE -ne 0) { throw 'Could not register the local marketplace.' }
     & $codexCli plugin add 'codex-dashboard@local-codex-dashboard'
     if ($LASTEXITCODE -ne 0) { throw 'Could not install the Codex plugin.' }
+    Install-StudioShortcuts
 } elseif ($Action -eq 'Uninstall') {
     Remove-DashboardStartupTask
     & $runtime Stop
@@ -41,6 +128,7 @@ if ($Action -eq 'Install') {
     if ($LASTEXITCODE -ne 0) { throw 'Could not remove the Codex plugin.' }
     & $codexCli plugin marketplace remove 'local-codex-dashboard'
     if ($LASTEXITCODE -ne 0) { throw 'Could not remove the local marketplace.' }
+    Remove-StudioShortcuts
 } elseif ($Action -eq 'EnableAutoStart') {
     $scriptHost = Join-Path $env:SystemRoot 'System32\wscript.exe'
     $hiddenLauncher = Join-Path (Split-Path -Parent $runtime) 'launch-hidden.vbs'
@@ -53,7 +141,7 @@ if ($Action -eq 'Install') {
         $_.Execute -eq $scriptHost -and $_.Arguments -eq $taskArguments
     }
     if ($existing.State -eq 'Running' -and $recovery -and $hiddenAction) {
-        'Codex Dashboard automatic startup is enabled.'
+        'Codex Dashboard Studio automatic startup is enabled.'
         return
     }
     $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
@@ -69,15 +157,15 @@ if ($Action -eq 'Install') {
             Start-Sleep -Milliseconds 250
         }
         if ((Get-ScheduledTask -TaskName $taskName -TaskPath '\').State -eq 'Running') {
-            throw 'Previous Dashboard task is still exiting.'
+            throw 'Previous Dashboard Studio task is still exiting.'
         }
     }
-    $null = Register-ScheduledTask -TaskName $taskName -TaskPath '\' -Action $taskAction -Trigger @($trigger, $recoveryTrigger) -Principal $principal -Settings $settings -Description 'Starts Codex Dashboard at logon and recovers it after unexpected exits.' -Force
+    $null = Register-ScheduledTask -TaskName $taskName -TaskPath '\' -Action $taskAction -Trigger @($trigger, $recoveryTrigger) -Principal $principal -Settings $settings -Description 'Starts Codex Dashboard Studio at logon and recovers it after unexpected exits.' -Force
     Start-ScheduledTask -TaskName $taskName -TaskPath '\'
-    'Codex Dashboard automatic startup is enabled.'
+    'Codex Dashboard Studio automatic startup is enabled.'
 } elseif ($Action -eq 'DisableAutoStart') {
     Remove-DashboardStartupTask
-    'Codex Dashboard automatic startup is disabled.'
+    'Codex Dashboard Studio automatic startup is disabled.'
 } else {
     & $runtime $Action -PanelOnly:$PanelOnly
 }

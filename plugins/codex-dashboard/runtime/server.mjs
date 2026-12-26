@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { attach, detach, dreamState, dreamTargets } from './dream.mjs'
+import { attach, CodexConnector, detach } from './codex.mjs'
 import { SessionIndex, summarize } from './metrics.mjs'
 import { dashboardUI } from './ui.mjs'
 import { createUpdateFollower, dashboardVersion, refreshLocalPlugin } from './update.mjs'
@@ -15,6 +15,8 @@ const { positionals, values } = parseArgs({
     'panel-only': { type: 'boolean' },
     'wait-for-codex': { type: 'boolean' },
     'follow-updates': { type: 'boolean' },
+    'no-launch': { type: 'boolean' },
+    'cdp-port': { type: 'string' },
     port: { type: 'string', default: '46128' },
   },
 })
@@ -38,6 +40,7 @@ const html = '<!doctype html><html><head><meta charset="utf-8">'
 const script = '(' + dashboardUI.toString() + ')(' + JSON.stringify(css) + ', false);'
 
 function selectThread(sessions, probe) {
+  if (probe.requestedThread && sessions.has(probe.requestedThread)) return probe.requestedThread
   return probe.candidates.find(id => sessions.has(id)) ?? null
 }
 
@@ -48,11 +51,16 @@ async function serve() {
   const prefix = '/' + token + '/'
   const index = new SessionIndex(codexHome)
   const autoStart = Boolean(values['wait-for-codex'])
+  const connector = new CodexConnector({
+    dataDir,
+    preferredPort: Number(values['cdp-port'] || process.env.CODEX_DASHBOARD_CDP_PORT || 9336),
+    autoLaunch: !values['panel-only'] && !autoStart && !values['no-launch'],
+  })
   const loadedVersion = dashboardVersion()
   const updates = values['follow-updates']
     ? createUpdateFollower(join(dataDir, 'dashboard-update.json'), refreshLocalPlugin) : null
   let sessions = new Map()
-  let integration = { mounted: false, theme: null, selected: null }
+  let integration = { mounted: false, theme: null, selected: null, placement: null, sidebar: false }
   let url
   let stop = false
   let scanError = false
@@ -60,6 +68,7 @@ async function serve() {
   let logsChanged = true
   let waitingForCodex = autoStart
   let codexVersion = null
+  let attachError = null
   let compatibility = { state: 'waiting-for-codex' }
   let timer
   let tickRunning
@@ -146,9 +155,11 @@ async function serve() {
       if (page === 'ui.js') return send(200, 'text/javascript; charset=utf-8', script)
       if (page === 'status') return json({ running: true, sessions: sessions.size, scanError,
         mounted: integration.mounted, theme: integration.theme, selected: Boolean(integration.selected),
+        sidebar: Boolean(integration.sidebar), sidebarMounted: Boolean(integration.sidebarMounted),
         panelOnly: Boolean(values['panel-only']), autoStart, waitingForCodex,
         codexVersion, pluginVersion: loadedVersion, followUpdates: Boolean(updates),
-        update: updates?.status ?? null, compatibility, live: { watchedFolders: watchers.size, panels: streams.size } })
+        update: updates?.status ?? null, compatibility, launcher: connector.status,
+        attachError, live: { watchedFolders: watchers.size, panels: streams.size } })
       if (page === 'data') {
         refreshSessions()
         return json(panelStats(parsed.searchParams.get('thread')))
@@ -167,6 +178,13 @@ async function serve() {
     if (req.method === 'POST' && page === 'stop' && !req.headers.origin) {
       send(202, 'text/plain')
       void shutdown()
+      return
+    }
+    if (req.method === 'POST' && page === 'launch' && !req.headers.origin) {
+      if (values['panel-only']) return send(409, 'application/json; charset=utf-8',
+        JSON.stringify({ launching: false, reason: 'panel-only' }))
+      send(202, 'application/json; charset=utf-8', JSON.stringify({ launching: true }))
+      void connector.launch().catch(() => {})
       return
     }
     return send(404, 'text/plain')
@@ -194,23 +212,29 @@ async function serve() {
     if (readLogs()) refreshSessions()
     publish()
     if (values['panel-only'] || stop) return
-    const dream = dreamState()
-    let targets
-    try { targets = await dreamTargets(dream) } catch { targets = [] }
-    codexVersion = targets.length && typeof dream?.codexVersion === 'string' ? dream.codexVersion : null
+    let targets = []
+    try { targets = await connector.targets() } catch { targets = [] }
+    codexVersion = targets.length ? connector.version : null
     waitingForCodex = autoStart && targets.length === 0
     if (autoStart && !waitingForCodex) refreshSessions()
     const attached = await Promise.allSettled(targets.map(target => attach(target, css,
-      probe => selectThread(sessions, probe), id => stats(id, false), url)))
+      probe => selectThread(sessions, probe), id => stats(id), url)))
     const successes = attached.filter(result => result.status === 'fulfilled').map(result => result.value)
-    integration = successes.find(result => result.mounted && result.selected)
-      || successes.find(result => result.mounted) || { mounted: false, theme: null, selected: null }
+    attachError = attached.find(result => result.status === 'rejected')?.reason?.message ?? null
+    integration = successes.find(result => result.mounted && result.selected && result.placement)
+      || successes.find(result => result.mounted && result.placement)
+      || successes[0]
+      || { mounted: false, theme: null, selected: null, placement: null, sidebar: false }
     publish()
     const placement = integration.placement || successes.find(result => result.placement)?.placement
-    compatibility = placement ? { state: 'verified', placement } : {
-      state: !targets.length ? 'waiting-for-codex'
+    const sidebar = Boolean(integration.sidebar)
+    compatibility = placement && sidebar ? { state: 'verified', placement, sidebar: true } : {
+      state: !targets.length
+        ? (connector.status.state === 'starting' ? 'starting-codex' : 'waiting-for-codex')
         : successes.length && !successes.some(result => result.composerFound) ? 'waiting-for-composer'
           : 'unverified',
+      placement: placement ?? null,
+      sidebar,
     }
     if (updates && codexVersion) {
       const version = dashboardVersion()
@@ -245,7 +269,7 @@ async function serve() {
     for (const stream of streams) stream.res.end()
     await tickRunning
     if (!values['panel-only']) {
-      try { await Promise.allSettled((await dreamTargets()).map(detach)) }
+      try { await Promise.allSettled((await connector.targets()).map(detach)) }
       catch { /* The renderer lease removes the dashboard if the window is unreachable. */ }
     }
     try {
@@ -268,6 +292,12 @@ async function client() {
   const request = (route, options = {}) => fetch(new URL(route, url), {
     ...options, redirect: 'error', signal: AbortSignal.timeout(4000),
   })
+  if (command === 'launch') {
+    const result = await request('launch', { method: 'POST' })
+    if (!result.ok) throw new Error('Could not launch Codex from Dashboard')
+    console.log(await result.text())
+    return
+  }
   if (command === 'stop') {
     const result = await request('stop', { method: 'POST' })
     if (!result.ok) throw new Error('Could not stop dashboard')
@@ -281,8 +311,8 @@ async function client() {
 
 try {
   if (command === 'serve') await serve()
-  else if (['status', 'url', 'stop'].includes(command)) await client()
-  else throw new Error('Use serve, status, url or stop')
+  else if (['status', 'url', 'stop', 'launch'].includes(command)) await client()
+  else throw new Error('Use serve, status, url, stop or launch')
 } catch (error) {
   console.error(command === 'serve' ? error.message : 'Dashboard is not running or could not be reached.')
   process.exitCode = 1

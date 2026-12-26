@@ -1,7 +1,22 @@
 // This function is serialized into the Codex renderer. Keep its selectors and helpers self-contained.
 export function findComposer(doc) {
-  const empty = { placements: [], candidates: [], composerFound: false }
   const visible = node => Boolean(node?.getClientRects().length)
+  const sidebarCandidates = [
+    '#app-shell-sidebar nav[role="navigation"]',
+    '#app-shell-sidebar .sidebar-navigation',
+    '#app-shell-sidebar',
+    'aside nav[role="navigation"]',
+  ]
+  let sidebarNode = null
+  for (const selector of sidebarCandidates) {
+    sidebarNode = [...doc.querySelectorAll(selector)].find(visible) || null
+    if (sidebarNode) break
+  }
+  const sidebar = sidebarNode ? {
+    node: sidebarNode,
+    before: sidebarNode.firstElementChild?.nextElementSibling ?? null,
+  } : null
+  const empty = { placements: [], candidates: [], composerFound: false, sidebar, sidebarFound: Boolean(sidebar) }
   const composerRoot = '[data-codex-composer-root], [data-testid="chat-composer"], [data-testid="message-composer"], [data-testid="composer"]'
   const toolbarSelector = '[role="toolbar"], [data-composer-toolbar], [data-ds-part="composer-toolbar"], [data-testid="composer-toolbar"]'
   const editors = [...doc.querySelectorAll('[contenteditable="true"], textarea')].filter(visible)
@@ -58,5 +73,5 @@ export function findComposer(doc) {
   const candidates = [...new Set([...scope.querySelectorAll('[data-above-composer-conversation-id]')]
     .map(node => node.getAttribute('data-above-composer-conversation-id')?.match(uuid)?.[0])
     .filter(Boolean))]
-  return { placements, candidates, composerFound: true }
+  return { placements, candidates, composerFound: true, sidebar, sidebarFound: Boolean(sidebar) }
 }
