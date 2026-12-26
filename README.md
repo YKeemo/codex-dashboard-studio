@@ -2,6 +2,12 @@
 
 面向 Windows Codex Desktop 的本地用量仪表盘与独立启动器。它从 Codex 左侧导航栏打开主内容区完整报告，在输入框上方保留快捷指标，并可直接启动和重新唤起带 Dashboard 的独立 Codex，无需依赖 Dream Skin。
 
+## 项目来源与致谢
+
+本项目 **Codex Dashboard Studio** 来源于原始项目 [Nobody0803102/codex-dashboard](https://github.com/Nobody0803102/codex-dashboard)。原始项目的界面设计、统计口径与基础实现由原作者 [@Nobody0803102](https://github.com/Nobody0803102) 及贡献者完成。
+
+特别感谢原作者的开源工作。本仓库在其基础上增加了独立启动器、主内容区完整报告、柱形图、原生快捷方式、新版安装器及完整文档。
+
 ## 功能
 
 - **左侧导航入口**：在 Codex 侧栏显示“Codex 用量仪表盘”。

@@ -2,6 +2,10 @@
 
 本文面向首次安装、升级、排障和卸载 Codex Dashboard Studio 的 Windows 用户。
 
+## 0. 项目来源与致谢
+
+Codex Dashboard Studio 来源于原始项目 [Nobody0803102/codex-dashboard](https://github.com/Nobody0803102/codex-dashboard)，基于原项目的统计逻辑与基础实现扩展而来。感谢原作者 [@Nobody0803102](https://github.com/Nobody0803102) 及所有贡献者的开源工作。
+
 ## 1. 工作原理
 
 Codex Dashboard Studio 由四部分组成：

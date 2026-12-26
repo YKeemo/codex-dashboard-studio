@@ -4,6 +4,12 @@
 
 A standalone local usage dashboard and launcher for Windows Codex Desktop. It opens a complete report with charts in the main Codex area from a left-navigation entry, keeps compact metrics above the composer, and launches or restores its own Codex window without requiring Dream Skin.
 
+## Origin and acknowledgements
+
+**Codex Dashboard Studio** is derived from the original project [Nobody0803102/codex-dashboard](https://github.com/Nobody0803102/codex-dashboard). The original interface design, metric definitions and foundational implementation were created by [@Nobody0803102](https://github.com/Nobody0803102) and contributors.
+
+Special thanks to the original author for publishing this work as open source. This repository adds a standalone launcher, full main-area report, column charts, native shortcuts, a new installer and complete documentation.
+
 ## Highlights
 
 - Full-width report with five summary metrics, today/week/month and per-model column charts, speed, cache, context, usage, quota and recent local sessions.
