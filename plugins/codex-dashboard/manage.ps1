@@ -38,10 +38,18 @@ if ($Action -eq 'Refresh') {
 }
 
 function Find-DashboardNode {
-    $availableNode = (Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue |
-        Select-Object -First 1).Source
-    if ($availableNode -and ([version](& $availableNode -p 'process.versions.node')).Major -ge 22) {
-        return $availableNode
+    $projectRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+    $candidates = @(
+        (Join-Path $env:LOCALAPPDATA 'CodexUsageDashboard\runtime\node\node.exe'),
+        (Join-Path $projectRoot 'runtime\node\node.exe'),
+        (Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue |
+            Select-Object -First 1).Source
+    ) | Where-Object { $_ }
+    foreach ($candidate in $candidates) {
+        if ((Test-Path -LiteralPath $candidate -PathType Leaf) -and
+            ([version](& $candidate -p 'process.versions.node')).Major -ge 22) {
+            return $candidate
+        }
     }
     throw 'Codex Dashboard requires Node.js 22 or newer.'
 }

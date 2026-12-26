@@ -23,10 +23,28 @@ Special thanks to the original author for publishing this work as open source. T
 
 - Windows 10/11 x64
 - Official `OpenAI.Codex` from Microsoft Store, launched at least once
-- Node.js 22 or newer on `PATH`
+- The Release one-click package includes Node.js 22.24.0; source installs need Node.js 22 or newer on `PATH`
 - Windows PowerShell 5.1
 
-## Quick start
+## One-click installation (recommended)
+
+1. Open [Releases](https://github.com/YKeemo/codex-dashboard-studio/releases/latest).
+2. Download:
+   - `Codex-Dashboard-Studio-1.0.0-win-x64.zip`
+   - `SHA256SUMS.txt`
+3. Optionally verify the ZIP hash:
+
+   ```powershell
+   Get-FileHash .\Codex-Dashboard-Studio-1.0.0-win-x64.zip -Algorithm SHA256
+   Get-Content .\SHA256SUMS.txt
+   ```
+
+4. Extract the ZIP to a permanent directory.
+5. Double-click `install.cmd`.
+6. The package already contains Node.js 22.24.0, the compiled launcher, the complete plugin source and documentation.
+7. The installer creates the desktop and Start Menu **Codex** shortcuts and starts the dashboard, standalone Codex and browser report.
+
+## Source installation
 
 1. Download the repository ZIP from [YKeemo/codex-dashboard-studio](https://github.com/YKeemo/codex-dashboard-studio) or clone it:
 

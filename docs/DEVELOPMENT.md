@@ -25,12 +25,14 @@ launcher/
 manage.ps1                       根管理脚本、快捷方式与插件市场
 install.ps1 / install.cmd        安装入口
 CodexDashboardLauncher.exe       预编译启动器
+scripts/build-release.ps1        生成含便携 Node 的一键安装包
+runtime/node/                    打包时生成，已加入 .gitignore
 ```
 
 ## 2. 环境
 
 - Windows 10/11 x64
-- Node.js 22+
+- Node.js 22+；也可使用一键包构建后生成的 `runtime\node\node.exe`
 - .NET Framework 4 `csc.exe`（仅重新编译启动器时需要）
 - 官方 Microsoft Store `OpenAI.Codex`
 
@@ -171,19 +173,34 @@ ChatGPT.exe --remote-debugging-address=127.0.0.1
 
 ## 10. 打包发布
 
-GitHub 仓库的 **Code → Download ZIP** 即可作为完整安装包。也可以生成不含 `.git` 的发行 ZIP：
+生成包含项目全部源码、预编译启动器、文档及 Node.js 22.24.0 Windows x64 便携运行时的一键安装包：
 
 ```powershell
-$out = "Codex-Dashboard-Studio-1.0.0.zip"
-if (Test-Path $out) { Remove-Item $out }
-tar.exe -a -c -f $out `
-  install.cmd install.ps1 manage.ps1 `
-  CodexDashboardLauncher.exe launcher plugins docs `
-  .agents README.md README.en.md
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-release.ps1
+```
+
+脚本会：
+
+1. 从 Node.js 官方下载 `node-v22.24.0-win-x64.zip` 并校验 SHA-256。
+2. 将 `node.exe` 与 Node.js `LICENSE` 放入 `runtime\node`。
+3. 复制完整项目、文档和预编译启动器。
+4. 生成：
+   - `dist\Codex-Dashboard-Studio-1.0.0-win-x64.zip`
+   - `dist\SHA256SUMS.txt`
+
+上传 GitHub Release：
+
+```powershell
+gh release create v1.0.0 `
+  .\dist\Codex-Dashboard-Studio-1.0.0-win-x64.zip `
+  .\dist\SHA256SUMS.txt `
+  --title "Codex Dashboard Studio v1.0.0" `
+  --notes-file .\docs\release-notes-v1.0.0.md
 ```
 
 发布前确认：
 
 - 10 项 Node 测试全部通过。
 - `CodexDashboardLauncher.exe` 可由 `launcher/build-launcher.ps1` 重新生成。
+- 一键包从独立空目录解压后，在系统 `PATH` 中没有 Node.js 的情况下仍可运行 `install.cmd`。
 - 安装器不会引用旧版 0.1.7 ZIP 或 Dream Skin 运行时。

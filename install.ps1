@@ -29,10 +29,16 @@ try {
         throw 'Install OpenAI Codex Desktop from the Microsoft Store and open it once, then run setup again.'
     }
 
-    $node = Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue |
-        Select-Object -First 1 -ExpandProperty Source
+    $bundledNode = Join-Path $PSScriptRoot 'runtime\node\node.exe'
+    $node = $null
+    if (Test-Path -LiteralPath $bundledNode -PathType Leaf) {
+        $node = $bundledNode
+    } else {
+        $node = Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue |
+            Select-Object -First 1 -ExpandProperty Source
+    }
     if (-not $node -or ([version](& $node -p 'process.versions.node')).Major -lt 22) {
-        throw 'Install Node.js 22 or newer from https://nodejs.org/ and reopen this setup window.'
+        throw 'Use the one-click Release package or install Node.js 22 or newer from https://nodejs.org/ and reopen this setup window.'
     }
 
     $answer = [string](Read-Host 'Enable automatic startup at Windows sign-in? [Y/N, default N]')

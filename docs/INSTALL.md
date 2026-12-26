@@ -35,13 +35,14 @@ Get-AppxPackage -Name OpenAI.Codex |
 
 ### 2.2 Node.js
 
-要求 Node.js 22 或更新版本：
+- 使用 Releases 提供的一键安装包时，包内已包含 Node.js 22.24.0，无需单独安装。
+- 从源码安装时，要求 `PATH` 中存在 Node.js 22 或更新版本：
 
 ```powershell
 node --version
 ```
 
-如果提示找不到 `node`，请从 <https://nodejs.org/> 安装 LTS 版本 22 或更高版本，重新打开 PowerShell 后再继续。
+源码方式如果提示找不到 `node`，请从 <https://nodejs.org/> 安装 LTS 版本 22 或更高版本，重新打开 PowerShell 后再继续。
 
 ### 2.3 PowerShell
 
@@ -49,13 +50,45 @@ node --version
 
 ## 3. 获取项目
 
-### 方式 A：从 GitHub 页面下载
+### 方式 A：Releases 一键安装包（推荐）
+
+一键包包含完整项目、`CodexDashboardLauncher.exe`、文档和 Windows x64 版 Node.js 22.24.0 运行时，不要求系统已安装 Node.js。
+
+1. 打开 <https://github.com/YKeemo/codex-dashboard-studio/releases/latest>。
+2. 下载：
+   - `Codex-Dashboard-Studio-1.0.0-win-x64.zip`
+   - `SHA256SUMS.txt`
+3. 校验下载：
+
+   ```powershell
+   $zip = ".\Codex-Dashboard-Studio-1.0.0-win-x64.zip"
+   Get-FileHash $zip -Algorithm SHA256
+   Get-Content .\SHA256SUMS.txt
+   ```
+
+   两个 SHA-256 值应一致（不区分大小写）。
+
+4. 右键 ZIP 选择“全部解压缩”，移动到长期保留目录，例如 `D:\Apps\Codex-Dashboard-Studio-1.0.0`。
+5. 双击解压目录中的 `install.cmd`，按第 4 节完成安装。
+
+发布包目录中会包含：
+
+```text
+runtime\node\node.exe    内置 Node.js 22.24.0
+runtime\node\LICENSE     Node.js 许可证
+CodexDashboardLauncher.exe
+install.cmd / install.ps1
+manage.ps1
+plugins\ / docs\ / launcher\
+```
+
+### 方式 B：从 GitHub 源码下载
 
 1. 打开 <https://github.com/YKeemo/codex-dashboard-studio>。
 2. 点击绿色 **Code → Download ZIP**。
 3. 右键 ZIP，选择“全部解压缩”。
 
-### 方式 B：使用 Git
+### 方式 C：使用 Git
 
 ```powershell
 git clone https://github.com/YKeemo/codex-dashboard-studio.git
@@ -79,7 +112,7 @@ D:\Apps\codex-dashboard-studio
 安装器会依次：
 
 1. 检查官方 Codex CLI / Store 包。
-2. 检查 Node.js 22+。
+2. 检查 Node.js：一键包直接使用内置 `runtime\node\node.exe`；源码方式检查系统 `PATH` 中是否有 Node.js 22+。
 3. 询问是否开启 Windows 登录自启动：
    - 输入 `Y` 或 `yes`：启用。
    - 输入 `N`、其他内容或直接回车：暂不启用。
@@ -215,7 +248,8 @@ Remove-Item -LiteralPath "$env:LOCALAPPDATA\CodexUsageDashboard" -Recurse -Force
 
 ### 11.2 提示需要 Node.js 22+
 
-运行 `node --version`。安装或升级 Node.js 后，关闭旧终端并重新运行安装器。
+- 使用一键包：确认压缩包完整解压，且存在 `runtime\node\node.exe`；不要只复制 `install.cmd`。
+- 使用源码：运行 `node --version`，安装或升级 Node.js 22+ 后重新打开终端并运行安装器。
 
 ### 11.3 点击 Codex 没反应或看起来没启动
 

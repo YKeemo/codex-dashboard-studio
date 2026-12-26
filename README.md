@@ -36,13 +36,35 @@
 | --- | --- |
 | 系统 | Windows 10 或 Windows 11，x64 |
 | Codex | 从 Microsoft Store 安装官方 `OpenAI.Codex`，并至少成功打开一次 |
-| Node.js | Node.js 22 或更高版本，需在 `PATH` 中 |
+| Node.js | Releases 一键安装包已内置 Node.js 22.24.0，无需单独安装；从源码安装时需要 Node.js 22 或更高版本 |
 | PowerShell | Windows PowerShell 5.1 |
 | 重新编译启动器（可选） | .NET Framework 4 自带的 `csc.exe`；仓库同时附带预编译的 `CodexDashboardLauncher.exe` |
 
 不需要安装 Codex Dream Skin。
 
-## 快速安装
+## 一键安装（推荐）
+
+1. 打开 [Releases](https://github.com/YKeemo/codex-dashboard-studio/releases/latest)。
+2. 下载：
+   - `Codex-Dashboard-Studio-1.0.0-win-x64.zip`
+   - `SHA256SUMS.txt`（用于校验下载完整性）
+3. 可选校验 ZIP 的 SHA-256：
+
+   ```powershell
+   Get-FileHash .\Codex-Dashboard-Studio-1.0.0-win-x64.zip -Algorithm SHA256
+   Get-Content .\SHA256SUMS.txt
+   ```
+
+   两个哈希值应一致（不区分大小写）。
+
+4. 右键 ZIP 选择“全部解压缩”，把完整目录放到长期保留的位置，例如 `D:\Apps\Codex-Dashboard-Studio-1.0.0`。
+5. 进入解压后的目录，双击 **`install.cmd`**。
+6. 安装包已内置 Node.js 22.24.0、预编译启动器、完整插件源码和文档，无需另外安装 Node.js。
+7. 安装器会创建桌面和开始菜单的 **Codex** 快捷方式，并启动 Dashboard 服务、独立 Codex 和浏览器完整报告。
+
+安装完成后点击桌面或开始菜单中的 **Codex** 即可。
+
+## 从源码安装
 
 1. 从 https://github.com/YKeemo/codex-dashboard-studio 点击 **Code → Download ZIP**，或克隆仓库：
 

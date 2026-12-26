@@ -42,6 +42,35 @@ function Install-StudioLauncher {
     }
 }
 
+function Install-StudioRuntime {
+    $source = Join-Path $PSScriptRoot 'runtime\node'
+    $sourceNode = Join-Path $source 'node.exe'
+    if (-not (Test-Path -LiteralPath $sourceNode -PathType Leaf)) { return }
+    $target = Join-Path $env:LOCALAPPDATA 'CodexUsageDashboard\runtime\node'
+    [void][IO.Directory]::CreateDirectory($target)
+    foreach ($name in @('node.exe', 'LICENSE')) {
+        $sourceFile = Join-Path $source $name
+        if (-not (Test-Path -LiteralPath $sourceFile -PathType Leaf)) { continue }
+        $targetFile = Join-Path $target $name
+        $needsCopy = -not (Test-Path -LiteralPath $targetFile -PathType Leaf)
+        if (-not $needsCopy) {
+            $needsCopy = (Get-FileHash -LiteralPath $sourceFile -Algorithm SHA256).Hash -ne
+                (Get-FileHash -LiteralPath $targetFile -Algorithm SHA256).Hash
+        }
+        if ($needsCopy) { Copy-Item -LiteralPath $sourceFile -Destination $targetFile -Force }
+    }
+}
+
+function Remove-StudioRuntime {
+    $dataDir = Join-Path $env:LOCALAPPDATA 'CodexUsageDashboard'
+    $target = [IO.Path]::GetFullPath((Join-Path $dataDir 'runtime\node'))
+    $root = [IO.Path]::GetFullPath($dataDir).TrimEnd('\') + '\'
+    if ((Test-Path -LiteralPath $target -PathType Container) -and
+        $target.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) {
+        Remove-Item -LiteralPath $target -Recurse -Force
+    }
+}
+
 function Get-StudioShortcutIcon {
     $package = Get-AppxPackage -Name OpenAI.Codex -ErrorAction SilentlyContinue |
         Sort-Object { [version]$_.Version } -Descending |
@@ -116,6 +145,8 @@ if ($Action -in @('Install', 'Uninstall')) {
 
 if ($Action -eq 'Install') {
     Install-StudioLauncher
+    Install-StudioRuntime
+    & $codexCli plugin marketplace remove 'local-codex-dashboard' 2>$null | Out-Null
     & $codexCli plugin marketplace add $PSScriptRoot
     if ($LASTEXITCODE -ne 0) { throw 'Could not register the local marketplace.' }
     & $codexCli plugin add 'codex-dashboard@local-codex-dashboard'
@@ -129,6 +160,7 @@ if ($Action -eq 'Install') {
     & $codexCli plugin marketplace remove 'local-codex-dashboard'
     if ($LASTEXITCODE -ne 0) { throw 'Could not remove the local marketplace.' }
     Remove-StudioShortcuts
+    Remove-StudioRuntime
 } elseif ($Action -eq 'EnableAutoStart') {
     $scriptHost = Join-Path $env:SystemRoot 'System32\wscript.exe'
     $hiddenLauncher = Join-Path (Split-Path -Parent $runtime) 'launch-hidden.vbs'
